@@ -70,7 +70,7 @@
             </h1>
             <p class="text-green-200/90 mt-2 text-sm md:text-base">
                 每人抽出 <span class="text-yellow-300 font-bold">3 個關鍵字</span>，買份同時符合條件嘅禮物！<br>
-                <span class="text-xs text-green-300/80">（內置 300 個地道關鍵字詞庫）</span>
+                <span class="text-xs text-green-300/80">（內置 300 個地道關鍵字詞庫 · 雲端即時同步）</span>
             </p>
         </header>
 
@@ -154,7 +154,7 @@
 
             <div id="recordsList" class="space-y-3">
                 <div class="text-center py-8 text-gray-400 text-sm">
-                    暫時未有人抽籤，快啲做第一個啦！🎄
+                    載入雲端紀錄中... 🎄
                 </div>
             </div>
         </section>
@@ -253,14 +253,20 @@
         ];
 
         // ==========================================
-        // 狀態與設定 (管理員密碼：1998)
+        // 設定區
         // ==========================================
+        const DB_URL = "https://christmas-gift-draw-20a55-default-rtdb.firebaseio.com";
         const ADMIN_PASSWORD = "1998";
-        const STORAGE_KEY = "xmas_gift_draw_records_v1";
-        let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        const LOCAL_FALLBACK_KEY = "xmas_gift_draw_records_v1";
+
+        let records = []; // 每項為 { id, name, words, time }
         let isDrawing = false;
         let isAdmin = false;
         let lastDrawText = "";
+
+        function hasCloudDb() {
+            return DB_URL && !DB_URL.includes("YOUR_DATABASE_URL");
+        }
 
         // 飄雪特效初始化
         function createSnow() {
@@ -279,6 +285,58 @@
         }
         createSnow();
 
+        // 從雲端（或本地備份）讀取紀錄
+        async function loadRecords() {
+            if (!hasCloudDb()) {
+                records = JSON.parse(localStorage.getItem(LOCAL_FALLBACK_KEY) || "[]");
+                renderRecords();
+                return;
+            }
+
+            try {
+                const res = await fetch(`${DB_URL.replace(/\/$/, '')}/records.json`);
+                const data = await res.json();
+                if (!data) {
+                    records = [];
+                } else {
+                    records = Object.entries(data).map(([id, val]) => ({
+                        id,
+                        name: val.name,
+                        words: val.words || [],
+                        time: val.time || ""
+                    }));
+                }
+                localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(records));
+                renderRecords();
+            } catch (err) {
+                console.error("讀取雲端紀錄失敗：", err);
+                records = JSON.parse(localStorage.getItem(LOCAL_FALLBACK_KEY) || "[]");
+                renderRecords();
+            }
+        }
+
+        // 新增一筆紀錄到雲端
+        async function saveRecordToCloud(newRecord) {
+            if (!hasCloudDb()) {
+                newRecord.id = String(Date.now());
+                records.push(newRecord);
+                localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(records));
+                renderRecords();
+                return;
+            }
+
+            const res = await fetch(`${DB_URL.replace(/\/$/, '')}/records.json`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(newRecord)
+            });
+            const created = await res.json();
+            newRecord.id = created.name;
+            records.push(newRecord);
+            localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(records));
+            renderRecords();
+        }
+
         // 渲染紀錄列表
         function renderRecords() {
             const listEl = document.getElementById('recordsList');
@@ -293,15 +351,14 @@
                 return;
             }
 
-            // 最新抽籤排最上，保留原本 index 方便管理員刪除
-            const mapped = records.map((item, originalIndex) => ({ ...item, originalIndex })).reverse();
+            const sorted = [...records].reverse();
 
-            listEl.innerHTML = mapped.map((item) => `
+            listEl.innerHTML = sorted.map((item) => `
                 <div class="bg-white/10 border border-white/15 rounded-2xl p-4 flex items-center justify-between gap-3 transition hover:bg-white/15">
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-black text-lg text-white">🎅 ${escapeHtml(item.name)}</span>
-                            <span class="text-xs text-gray-400">${item.time}</span>
+                            <span class="text-xs text-gray-400">${escapeHtml(item.time)}</span>
                         </div>
                         <div class="flex flex-wrap gap-2 mt-2">
                             ${item.words.map(w => `
@@ -313,7 +370,7 @@
                     </div>
                     ${isAdmin ? `
                         <button 
-                            onclick="deleteRecord(${item.originalIndex})" 
+                            onclick="deleteRecord('${escapeHtml(item.id)}')" 
                             title="刪除此紀錄"
                             class="bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold px-3 py-2 rounded-xl shrink-0 cursor-pointer shadow"
                         >
@@ -343,7 +400,7 @@
         }
 
         // 開始抽籤
-        function startDraw() {
+        async function startDraw() {
             if (isDrawing) return;
 
             const nameInput = document.getElementById('userName');
@@ -359,7 +416,9 @@
                 return;
             }
 
-            // 檢查是否已經抽過
+            // 抽籤前先同步最新雲端紀錄，防止其他人啱啱抽完
+            await loadRecords();
+
             const existing = records.find(r => r.name.toLowerCase() === name.toLowerCase());
             if (existing) {
                 errorEl.innerText = `🚫 「${existing.name}」已經抽過啦！唔可以重抽偷雞～你嘅題目係：【${existing.words.join('】、【')}】`;
@@ -393,7 +452,6 @@
                 wordEls[i].className = "text-xl md:text-2xl font-black text-yellow-300";
             });
 
-            // 滾動動畫
             let ticks = 0;
             const interval = setInterval(() => {
                 ticks++;
@@ -415,18 +473,22 @@
             }, 65);
         }
 
-        function finishDraw(name, finalWords) {
+        async function finishDraw(name, finalWords) {
             const now = new Date();
             const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-            records.push({
+            const newRecord = {
                 name: name,
                 words: finalWords,
                 time: timeStr
-            });
+            };
 
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-            renderRecords();
+            try {
+                await saveRecordToCloud(newRecord);
+            } catch (err) {
+                console.error("儲存紀錄失敗：", err);
+                alert("⚠️ 儲存紀錄時發生網絡問題，請再試一次。");
+            }
 
             lastDrawText = `🎄 聖誕交換禮物抽籤結果\n👤 ${name}：\n1️⃣ ${finalWords[0]}\n2️⃣ ${finalWords[1]}\n3️⃣ ${finalWords[2]}`;
             document.getElementById('resultSummary').innerText = `🎉 恭喜 ${name}！請按以上 3 個條件買聖誕禮物！`;
@@ -461,7 +523,7 @@
         }
 
         // ==========================================
-        // 管理員密碼與操作邏輯
+        // 管理員密碼與操作邏輯（密碼：1998）
         // ==========================================
         function openAdminModal() {
             if (isAdmin) return;
@@ -497,27 +559,42 @@
             renderRecords();
         }
 
-        function deleteRecord(index) {
-            const target = records[index];
+        async function deleteRecord(id) {
+            const target = records.find(r => r.id === id);
             if (!target) return;
-            if (confirm(`確定要刪除「${target.name}」嘅抽籤紀錄嗎？刪除後佢可以重新抽過。`)) {
-                records.splice(index, 1);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-                renderRecords();
+            if (!confirm(`確定要刪除「${target.name}」嘅抽籤紀錄嗎？刪除後佢可以重新抽過。`)) return;
+
+            if (hasCloudDb()) {
+                await fetch(`${DB_URL.replace(/\/$/, '')}/records/${encodeURIComponent(id)}.json`, {
+                    method: "DELETE"
+                });
             }
+            records = records.filter(r => r.id !== id);
+            localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(records));
+            renderRecords();
         }
 
-        function clearAllRecords() {
+        async function clearAllRecords() {
             if (records.length === 0) return;
-            if (confirm("⚠️ 確定要清空所有抽籤紀錄嗎？此動作無法還原！")) {
-                records = [];
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-                renderRecords();
+            if (!confirm("⚠️ 確定要清空所有抽籤紀錄嗎？此動作無法還原！")) return;
+
+            if (hasCloudDb()) {
+                await fetch(`${DB_URL.replace(/\/$/, '')}/records.json`, {
+                    method: "DELETE"
+                });
             }
+            records = [];
+            localStorage.setItem(LOCAL_FALLBACK_KEY, JSON.stringify(records));
+            renderRecords();
         }
 
-        // 初始化顯示
-        renderRecords();
+        // 進入頁面時載入紀錄，並每 5 秒自動刷新一次雲端紀錄
+        loadRecords();
+        if (hasCloudDb()) {
+            setInterval(() => {
+                if (!isDrawing) loadRecords();
+            }, 5000);
+        }
     </script>
 </body>
 </html>
