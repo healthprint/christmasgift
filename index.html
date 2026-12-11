@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎄 聖誕交換禮物關鍵字抽籤機</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #1a472a 0%, #0d2b18 50%, #2c1015 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        /* 飄雪動畫 */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: rgba(255, 255, 255, 0.7);
+            user-select: none;
+            z-index: 1;
+            pointer-events: none;
+            animation: fall linear infinite;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(105vh) rotate(360deg);
+            }
+        }
+
+        /* 卡片抽籤閃爍動畫 */
+        @keyframes slotPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+        .drawing-card {
+            animation: slotPulse 0.15s infinite;
+            border-color: #fbbf24 !important;
+            background: rgba(251, 191, 36, 0.2) !important;
+        }
+
+        /* 抽中彈出效果 */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="relative pb-20">
+
+    <!-- 飄雪背景容器 -->
+    <div id="snow-container"></div>
+
+    <div class="relative z-10 max-w-3xl mx-auto px-4 pt-8">
+        <!-- 標題區 -->
+        <header class="text-center mb-8">
+            <div class="inline-block bg-red-600/90 text-yellow-200 text-xs font-bold px-3 py-1 rounded-full mb-3 border border-yellow-400/40 shadow">
+                🎅 MERRY CHRISTMAS GIFT EXCHANGE
+            </div>
+            <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white drop-shadow-lg">
+                🎄 聖誕交換禮物關鍵字抽籤機
+            </h1>
+            <p class="text-green-200/90 mt-2 text-sm md:text-base">
+                每人抽出 <span class="text-yellow-300 font-bold">3 個關鍵字</span>，買份同時符合條件嘅禮物！<br>
+                <span class="text-xs text-green-300/80">（內置 300 個地道關鍵字詞庫）</span>
+            </p>
+        </header>
+
+        <!-- 抽籤主卡片 -->
+        <main class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-6 md:p-8 shadow-2xl mb-8">
+            <!-- 輸入名字區 -->
+            <div class="mb-6">
+                <label for="userName" class="block text-sm font-bold text-yellow-200 mb-2">
+                    👤 你叫咩名？（同一個名只可以抽一次！）
+                </label>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input 
+                        type="text" 
+                        id="userName" 
+                        placeholder="輸入你個名 / 花名..." 
+                        maxlength="20"
+                        class="flex-1 bg-black/30 border border-white/30 rounded-xl px-4 py-3.5 text-white placeholder-gray-400 focus:outline-none focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/30 text-lg"
+                    >
+                    <button 
+                        id="drawBtn"
+                        onclick="startDraw()"
+                        class="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 active:scale-95 text-white font-black px-8 py-3.5 rounded-xl shadow-lg shadow-red-900/50 transition-all text-lg cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                    >
+                        <span>🎁</span> 立即抽籤
+                    </button>
+                </div>
+                <p id="errorMsg" class="text-red-300 text-sm mt-2 hidden font-medium"></p>
+            </div>
+
+            <!-- 3 個關鍵字顯示區 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
+                <div id="card-0" class="bg-black/30 border-2 border-dashed border-white/25 rounded-2xl p-5 text-center flex flex-col items-center justify-center min-h-[120px] transition-all">
+                    <span class="text-xs text-yellow-300/70 font-bold mb-1">關鍵字 1</span>
+                    <div id="word-0" class="text-xl md:text-2xl font-black text-white/40">？？？</div>
+                </div>
+                <div id="card-1" class="bg-black/30 border-2 border-dashed border-white/25 rounded-2xl p-5 text-center flex flex-col items-center justify-center min-h-[120px] transition-all">
+                    <span class="text-xs text-yellow-300/70 font-bold mb-1">關鍵字 2</span>
+                    <div id="word-1" class="text-xl md:text-2xl font-black text-white/40">？？？</div>
+                </div>
+                <div id="card-2" class="bg-black/30 border-2 border-dashed border-white/25 rounded-2xl p-5 text-center flex flex-col items-center justify-center min-h-[120px] transition-all">
+                    <span class="text-xs text-yellow-300/70 font-bold mb-1">關鍵字 3</span>
+                    <div id="word-2" class="text-xl md:text-2xl font-black text-white/40">？？？</div>
+                </div>
+            </div>
+
+            <!-- 抽完結果分享按鈕 -->
+            <div id="resultActions" class="hidden text-center pt-2 border-t border-white/10">
+                <p id="resultSummary" class="text-yellow-200 font-bold mb-3 text-base"></p>
+                <button 
+                    onclick="copyResult()" 
+                    id="copyBtn"
+                    class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition inline-flex items-center gap-2 shadow cursor-pointer"
+                >
+                    📋 複製結果貼去 WhatsApp 群組
+                </button>
+            </div>
+        </main>
+
+        <!-- 眾人抽籤紀錄榜 -->
+        <section class="bg-black/35 backdrop-blur-md border border-white/15 rounded-3xl p-6 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="text-xl font-black text-yellow-300 flex items-center gap-2">
+                    📜 大家抽咗啲咩？
+                    <span id="totalCount" class="bg-white/15 text-white text-xs px-2.5 py-0.5 rounded-full font-bold">0 人</span>
+                </h2>
+                <div class="flex items-center gap-2">
+                    <button onclick="copyAllRecords()" class="text-xs bg-white/10 hover:bg-white/20 text-gray-200 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                        📑 複製全部紀錄
+                    </button>
+                    <button id="clearAllBtn" onclick="clearAllRecords()" class="hidden text-xs bg-red-600/80 hover:bg-red-500 text-white font-bold px-3 py-1.5 rounded-lg transition cursor-pointer">
+                        🗑️ 清空全部
+                    </button>
+                </div>
+            </div>
+
+            <!-- 管理員模式狀態提示列 -->
+            <div id="adminBanner" class="hidden bg-amber-500/20 border border-amber-400/50 rounded-xl px-4 py-2.5 mb-4 flex items-center justify-between text-xs text-amber-200">
+                <span>🔓 <strong>管理員模式已解鎖</strong>：你可以刪除個別誤抽紀錄或清空全部。</span>
+                <button onclick="logoutAdmin()" class="underline hover:text-white font-bold ml-2 cursor-pointer">鎖定退出</button>
+            </div>
+
+            <div id="recordsList" class="space-y-3">
+                <div class="text-center py-8 text-gray-400 text-sm">
+                    暫時未有人抽籤，快啲做第一個啦！🎄
+                </div>
+            </div>
+        </section>
+
+        <!-- 底部管理員入口 -->
+        <footer class="mt-8 text-center">
+            <button 
+                id="adminToggleBtn"
+                onclick="openAdminModal()" 
+                class="text-xs text-white/40 hover:text-white/80 transition inline-flex items-center gap-1 cursor-pointer"
+            >
+                🔧 管理員模式
+            </button>
+        </footer>
+    </div>
+
+    <!-- 管理員密碼輸入彈窗 -->
+    <div id="adminModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-gray-900 border border-white/20 rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+            <h3 class="text-lg font-black text-yellow-300 mb-2">🔐 輸入管理員密碼</h3>
+            <p class="text-xs text-gray-300 mb-4">解鎖後可以刪除誤抽紀錄或重置抽籤榜。</p>
+            <input 
+                type="password" 
+                id="adminPwdInput" 
+                placeholder="請輸入密碼..."
+                onkeydown="if(event.key==='Enter') verifyAdminPwd()"
+                class="w-full bg-black/50 border border-white/30 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-yellow-400 mb-2"
+            >
+            <p id="adminPwdError" class="text-red-400 text-xs mb-3 hidden">❌ 密碼錯誤，請再試一次！</p>
+            <div class="flex justify-end gap-2 mt-4">
+                <button onclick="closeAdminModal()" class="px-4 py-2 rounded-xl text-sm bg-white/10 hover:bg-white/20 text-gray-300 cursor-pointer">
+                    取消
+                </button>
+                <button onclick="verifyAdminPwd()" class="px-5 py-2 rounded-xl text-sm bg-yellow-500 hover:bg-yellow-400 text-black font-black cursor-pointer">
+                    確認解鎖
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 300 個香港地道及趣味聖誕禮物關鍵字詞庫
+        // ==========================================
+        const KEYWORDS = [
+            // 1. 顏色與視覺外觀 (35個)
+            "紅色嘅", "綠色嘅", "金色／銀色", "全黑色", "全白色", "粉紅色", "黃色嘅", "藍色嘅", "紫色嘅", "橙色嘅",
+            "透明嘅", "半透明", "螢光色", "彩虹色／七彩", "金屬質感", "木紋／原木色", "大理石紋", "迷彩圖案", "格仔圖案", "波點圖案",
+            "間條圖案", "豹紋／動物紋", "有公仔圖案", "有字喺上面", "有數字喺上面", "反光嘅", "夜光嘅", "漸變色", "鏡面設計", "撞色設計",
+            "復古懷舊風", "極簡純色", "浮誇閃亮", "暗黑系", "馬卡龍色系",
+
+            // 2. 形狀、體積與重量 (35個)
+            "圓碌碌", "四四方方", "三角形", "長條形", "心形", "星形", "不規則形狀", "扁平嘅", "球體", "圓柱體",
+            "掌心咁大", "細過一隻蛋", "大過A4紙", "重甸甸", "輕飄飄", "超迷你", "巨無霸尺寸", "可以摺疊", "伸縮設計", "可以捲起",
+            "有窿嘅", "空心嘅", "實心嘅", "有尖角", "流線型", "有手柄／手抽", "有腳企得穩", "可以掛起", "雙層設計", "多格收納",
+            "可以疊起", "扭曲／螺旋形", "薄過銀包", "厚實飽滿", "對稱設計",
+
+            // 3. 材質與觸感 (35個)
+            "軟綿綿", "硬邦邦", "毛茸茸", "滑潺潺", "鞋烚烚", "黏笠笠", "冰涼感", "暖笠笠", "有彈性", "矽膠材質",
+            "塑膠製品", "不鏽鋼／金屬", "玻璃製品", "陶瓷製品", "布料／棉質", "皮革／仿皮", "竹／木製", "紙製品", "海綿／記憶棉", "磨砂質感",
+            "絨面質感", "凹凸不平", "網狀設計", "防水材質", "吸水性強", "防滑設計", "易碎品", "捏落去好減壓", "有拉鍊", "有魔術貼",
+            "有鈕扣", "有繩／帶", "編織物", "充氣設計", "天然材質",
+
+            // 4. 感官體驗：聲音、氣味、味道、光影 (35個)
+            "會發光", "會閃下閃下", "有聲嘅", "會響／有鬧鐘", "會播音樂", "撳落去會叫", "好香嘅", "有果香味", "有花香味", "無味無臭",
+            "陣味好特別", "食落肚", "飲得落肚", "甜嘅", "鹹嘅", "辣嘅", "酸嘅", "苦嘅（如黑朱古力/咖啡）", "脆卜卜", "煙韌有嚼勁",
+            "入口即溶", "有氣泡／碳酸", "會變色", "會震動", "會轉動", "會彈起", "會噴水／噴霧", "會發熱", "會降溫", "有投影效果",
+            "有放大效果", "睇落好治癒", "視覺錯覺", "有氣味消除功能", "靜音設計",
+
+            // 5. 電力與操作方式 (30個)
+            "用USB供電", "要入乾電池", "唔使入電", "可以充電", "太陽能驅動", "要插蘇頭", "藍牙連接", "有遙控器", "輕觸式感應", "聲控感應",
+            "自動感應", "要撳掣", "要扭動／旋轉", "發條驅動", "磁吸設計", "吸盤設計", "有開關掣", "有計時功能", "多段式調節", "手動操作",
+            "一鍵啟動", "要入水先用得", "要加熱先用得", "要雪凍先用得", "需要組裝", "即開即用", "有顯示屏", "有LED燈", "無線設計", "可替換零件",
+
+            // 6. 生活場景與用途 (40個)
+            "辦公室神器", "OT必備", "返學／溫書用", "屋企用", "睡房用", "客廳裝飾", "廚房幫手", "廁所／浴室用", "沖涼用", "瞓覺良伴",
+            "旅行必備", "搭車／搭飛機用", "露營／戶外用", "行山用", "沙灘／游水用", "做運動用", "打機良伴", "煲劇神器", "派對遊戲", "聚會破冰",
+            "清潔打掃用", "收納整理用", "急救／護理用", "美容護膚用", "梳洗打扮用", "飲食餐具", "泡茶／沖咖啡用", "帶飯必備", "落雨天必備", "冬天保暖用",
+            "夏天消暑用", "防蚊／驅蟲用", "文具類", "手機周邊", "電腦周邊", "汽車／單車用品", "寵物相關（或寵物造型）", "園藝／植物相關", "DIY手作類", "防盜／安全用品",
+
+            // 7. 風格與港式地道元素 (30個)
+            "港式情懷", "茶餐廳風味", "大排檔／街頭小食", "懷舊士多", "12蚊店尋寶", "藥房神物", "文具舖回憶", "鴨寮街風格", "日本製造／日系", "韓國風格",
+            "歐美風格", "台灣手信風", "北歐簡約風", "無印風", "Cyberpunk科技感", "中式傳統", "聖誕節限定", "節日氣氛", "新年都用得", "搞笑無厘頭",
+            "中二病風格", "社畜心聲", "佛系養生", "廢青恩物", "文青必備", "潮人單品", "實用主義", "儀式感滿滿", "童年回憶", "都市傳說感",
+
+            // 8. 數量、組合與包裝特徵 (25個)
+            "一對裝", "一套裝（3件或以上）", "有補充裝", "獨立包裝", "鐵盒裝", "木盒裝", "玻璃樽裝", "袋裝", "管裝", "噴霧樽裝",
+            "盲盒／抽獎形式", "有說明書", "有保養期", "有蓋嘅", "有鎖嘅", "有掛勾", "有鏡子", "有輪子", "有數字刻度", "雙面可用",
+            "二合一功能", "多功能合一", "可以分拆", "消耗品", "永久耐用",
+
+            // 9. 創意限制與趣味條件 (35個)
+            "放得入褲袋", "單手拎得起", "唔會爛嘅", "可以用足一年", "每日都會用到", "成世人未買過俾自己", "細個好想要", "阿媽見到會鬧", "老細見到會笑", "全場最實用",
+            "全場最廢但好笑", "環保概念", "可以循環再用", "需要用腦玩", "考反應／手眼協調", "適合兩個人一齊用", "一個人毒自享受", "懶人恩物", "強迫症最愛", "選擇困難症救星",
+            "名牌／大牌子", "冷門小眾品牌", "手工製作", "有限定編號", "有動物元素", "有植物／生果元素", "有太空／星球元素", "有食物造型（但唔食得）", "名不副實嘅嘢", "外型似另一樣嘢",
+            "英文「S」字頭", "英文「C」字頭", "英文「M」字頭", "個名有3個字", "個名有數字"
+        ];
+
+        // ==========================================
+        // 狀態與設定 (管理員密碼：1998)
+        // ==========================================
+        const ADMIN_PASSWORD = "1998";
+        const STORAGE_KEY = "xmas_gift_draw_records_v1";
+        let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        let isDrawing = false;
+        let isAdmin = false;
+        let lastDrawText = "";
+
+        // 飄雪特效初始化
+        function createSnow() {
+            const container = document.getElementById('snow-container');
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 28; i++) {
+                const span = document.createElement('span');
+                span.className = 'snowflake';
+                span.innerText = flakes[Math.floor(Math.random() * flakes.length)];
+                span.style.left = Math.random() * 100 + 'vw';
+                span.style.fontSize = (Math.random() * 14 + 10) + 'px';
+                span.style.animationDuration = (Math.random() * 6 + 6) + 's';
+                span.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(span);
+            }
+        }
+        createSnow();
+
+        // 渲染紀錄列表
+        function renderRecords() {
+            const listEl = document.getElementById('recordsList');
+            const countEl = document.getElementById('totalCount');
+            countEl.innerText = `${records.length} 人`;
+
+            if (records.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 text-gray-400 text-sm">
+                        暫時未有人抽籤，快啲做第一個啦！🎄
+                    </div>`;
+                return;
+            }
+
+            // 最新抽籤排最上，保留原本 index 方便管理員刪除
+            const mapped = records.map((item, originalIndex) => ({ ...item, originalIndex })).reverse();
+
+            listEl.innerHTML = mapped.map((item) => `
+                <div class="bg-white/10 border border-white/15 rounded-2xl p-4 flex items-center justify-between gap-3 transition hover:bg-white/15">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-black text-lg text-white">🎅 ${escapeHtml(item.name)}</span>
+                            <span class="text-xs text-gray-400">${item.time}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mt-2">
+                            ${item.words.map(w => `
+                                <span class="bg-red-600/80 border border-yellow-400/40 text-yellow-100 text-sm font-bold px-3 py-1 rounded-full shadow-sm">
+                                    ${escapeHtml(w)}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+                    ${isAdmin ? `
+                        <button 
+                            onclick="deleteRecord(${item.originalIndex})" 
+                            title="刪除此紀錄"
+                            class="bg-red-600/80 hover:bg-red-500 text-white text-xs font-bold px-3 py-2 rounded-xl shrink-0 cursor-pointer shadow"
+                        >
+                            刪除
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 隨機抽 3 個不重複關鍵字
+        function pickThreeKeywords() {
+            const pool = [...KEYWORDS];
+            const chosen = [];
+            for (let i = 0; i < 3; i++) {
+                const idx = Math.floor(Math.random() * pool.length);
+                chosen.push(pool[idx]);
+                pool.splice(idx, 1);
+            }
+            return chosen;
+        }
+
+        // 開始抽籤
+        function startDraw() {
+            if (isDrawing) return;
+
+            const nameInput = document.getElementById('userName');
+            const errorEl = document.getElementById('errorMsg');
+            const name = nameInput.value.trim();
+
+            errorEl.classList.add('hidden');
+
+            if (!name) {
+                errorEl.innerText = "⚠️ 請先輸入你個名先可以抽籤！";
+                errorEl.classList.remove('hidden');
+                nameInput.focus();
+                return;
+            }
+
+            // 檢查是否已經抽過
+            const existing = records.find(r => r.name.toLowerCase() === name.toLowerCase());
+            if (existing) {
+                errorEl.innerText = `🚫 「${existing.name}」已經抽過啦！唔可以重抽偷雞～你嘅題目係：【${existing.words.join('】、【')}】`;
+                errorEl.classList.remove('hidden');
+                
+                existing.words.forEach((w, i) => {
+                    const card = document.getElementById(`card-${i}`);
+                    const wordEl = document.getElementById(`word-${i}`);
+                    card.className = "bg-gradient-to-br from-red-700/80 to-red-900/80 border-2 border-yellow-400 rounded-2xl p-5 text-center flex flex-col items-center justify-center min-h-[120px] shadow-lg";
+                    wordEl.className = "text-xl md:text-2xl font-black text-yellow-200";
+                    wordEl.innerText = w;
+                });
+                lastDrawText = `🎄 聖誕交換禮物抽籤結果\n👤 ${existing.name}：\n1️⃣ ${existing.words[0]}\n2️⃣ ${existing.words[1]}\n3️⃣ ${existing.words[2]}`;
+                document.getElementById('resultSummary').innerText = `「${existing.name}」嘅交換禮物條件已鎖定！`;
+                document.getElementById('resultActions').classList.remove('hidden');
+                return;
+            }
+
+            isDrawing = true;
+            const drawBtn = document.getElementById('drawBtn');
+            drawBtn.disabled = true;
+            drawBtn.classList.add('opacity-60');
+            document.getElementById('resultActions').classList.add('hidden');
+
+            const finalWords = pickThreeKeywords();
+            const cards = [0, 1, 2].map(i => document.getElementById(`card-${i}`));
+            const wordEls = [0, 1, 2].map(i => document.getElementById(`word-${i}`));
+
+            cards.forEach((card, i) => {
+                card.className = "drawing-card border-2 rounded-2xl p-5 text-center flex flex-col items-center justify-center min-h-[120px] transition-all";
+                wordEls[i].className = "text-xl md:text-2xl font-black text-yellow-300";
+            });
+
+            // 滾動動畫
+            let ticks = 0;
+            const interval = setInterval(() => {
+                ticks++;
+                for (let i = 0; i < 3; i++) {
+                    if (ticks < 15 + i * 7) {
+                        const randWord = KEYWORDS[Math.floor(Math.random() * KEYWORDS.length)];
+                        wordEls[i].innerText = randWord;
+                    } else if (ticks === 15 + i * 7) {
+                        cards[i].className = "pop-in bg-gradient-to-br from-red-700/85 to-red-900/85 border-2 border-yellow-400 rounded-2xl p-5 text-center flex flex-col items-center justify-center min-h-[120px] shadow-lg shadow-yellow-500/10";
+                        wordEls[i].className = "text-xl md:text-2xl font-black text-yellow-200 drop-shadow";
+                        wordEls[i].innerText = finalWords[i];
+                    }
+                }
+
+                if (ticks >= 30) {
+                    clearInterval(interval);
+                    finishDraw(name, finalWords);
+                }
+            }, 65);
+        }
+
+        function finishDraw(name, finalWords) {
+            const now = new Date();
+            const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            records.push({
+                name: name,
+                words: finalWords,
+                time: timeStr
+            });
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            renderRecords();
+
+            lastDrawText = `🎄 聖誕交換禮物抽籤結果\n👤 ${name}：\n1️⃣ ${finalWords[0]}\n2️⃣ ${finalWords[1]}\n3️⃣ ${finalWords[2]}`;
+            document.getElementById('resultSummary').innerText = `🎉 恭喜 ${name}！請按以上 3 個條件買聖誕禮物！`;
+            document.getElementById('resultActions').classList.remove('hidden');
+
+            isDrawing = false;
+            const drawBtn = document.getElementById('drawBtn');
+            drawBtn.disabled = false;
+            drawBtn.classList.remove('opacity-60');
+        }
+
+        // 複製個人結果
+        function copyResult() {
+            if (!lastDrawText) return;
+            navigator.clipboard.writeText(lastDrawText).then(() => {
+                const btn = document.getElementById('copyBtn');
+                const orig = btn.innerHTML;
+                btn.innerHTML = "✅ 已複製！快啲貼去群組";
+                setTimeout(() => btn.innerHTML = orig, 2000);
+            });
+        }
+
+        // 複製全部紀錄
+        function copyAllRecords() {
+            if (records.length === 0) return;
+            const text = "🎄【聖誕交換禮物抽籤總紀錄】🎄\n\n" + records.map((r, idx) => 
+                `${idx + 1}. ${r.name}：【${r.words.join('】、【')}】`
+            ).join('\n');
+            navigator.clipboard.writeText(text).then(() => {
+                alert("✅ 已複製全部人嘅抽籤紀錄！");
+            });
+        }
+
+        // ==========================================
+        // 管理員密碼與操作邏輯
+        // ==========================================
+        function openAdminModal() {
+            if (isAdmin) return;
+            document.getElementById('adminPwdInput').value = '';
+            document.getElementById('adminPwdError').classList.add('hidden');
+            document.getElementById('adminModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('adminPwdInput').focus(), 50);
+        }
+
+        function closeAdminModal() {
+            document.getElementById('adminModal').classList.add('hidden');
+        }
+
+        function verifyAdminPwd() {
+            const input = document.getElementById('adminPwdInput').value.trim();
+            if (input === ADMIN_PASSWORD) {
+                isAdmin = true;
+                closeAdminModal();
+                document.getElementById('adminBanner').classList.remove('hidden');
+                document.getElementById('clearAllBtn').classList.remove('hidden');
+                document.getElementById('adminToggleBtn').classList.add('hidden');
+                renderRecords();
+            } else {
+                document.getElementById('adminPwdError').classList.remove('hidden');
+            }
+        }
+
+        function logoutAdmin() {
+            isAdmin = false;
+            document.getElementById('adminBanner').classList.add('hidden');
+            document.getElementById('clearAllBtn').classList.add('hidden');
+            document.getElementById('adminToggleBtn').classList.remove('hidden');
+            renderRecords();
+        }
+
+        function deleteRecord(index) {
+            const target = records[index];
+            if (!target) return;
+            if (confirm(`確定要刪除「${target.name}」嘅抽籤紀錄嗎？刪除後佢可以重新抽過。`)) {
+                records.splice(index, 1);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                renderRecords();
+            }
+        }
+
+        function clearAllRecords() {
+            if (records.length === 0) return;
+            if (confirm("⚠️ 確定要清空所有抽籤紀錄嗎？此動作無法還原！")) {
+                records = [];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+                renderRecords();
+            }
+        }
+
+        // 初始化顯示
+        renderRecords();
+    </script>
+</body>
+</html>
